@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Budget Dashboard</title>
+<style>
+  /* ---------- palette (dataviz skill reference instance) ---------- */
+  .viz-root {
+    color-scheme: light;
+    --surface-1:      #fcfcfb;
+    --page-plane:     #f9f9f7;
+    --text-primary:   #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted:     #898781;
+    --gridline:       #e1e0d9;
+    --baseline:       #c3c2b7;
+    --border:         rgba(11,11,11,0.10);
+    --delta-good:     #006300;
+    --delta-bad:      #d03b3b;
+
+    --series-1: #2a78d6; /* blue */
+    --series-2: #eb6834; /* orange */
+    --series-3: #1baf7a; /* aqua */
+    --series-4: #eda100; /* yellow */
+    --series-5: #e87ba4; /* magenta */
+    --series-6: #008300; /* green */
+    --series-7: #4a3aa7; /* violet */
+    --series-8: #e34948; /* red */
+
+    --status-good:     #0ca30c;
+    --status-warning:  #fab219;
+    --status-serious:  #ec835a;
+    --status-critical: #d03b3b;
+
+    --seq-100: #cde2fb; --seq-150: #b7d3f6; --seq-450: #2a78d6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --surface-1:      #1a1a19;
+      --page-plane:     #0d0d0d;
+      --text-primary:   #ffffff;
+      --text-secondary: #c3c2b7;
+      --text-muted:     #898781;
+      --gridline:       #2c2c2a;
+      --baseline:       #383835;
+      --border:         rgba(255,255,255,0.10);
+      --delta-good:     #0ca30c;
+      --delta-bad:      #e66767;
+
+      --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70; --series-4: #c98500;
+      --series-5: #d55181; --series-6: #008300; --series-7: #9085e9; --series-8: #e66767;
+
+      --seq-100: #184f95; --seq-150: #1c5cab; --seq-450: #3987e5;
+    }
+  }
+  :root[data-theme="dark"] .viz-root {
+    color-scheme: dark;
+    --surface-1:      #1a1a19;
+    --page-plane:     #0d0d0d;
+    --text-primary:   #ffffff;
+    --text-secondary: #c3c2b7;
+    --text-muted:     #898781;
+    --gridline:       #2c2c2a;
+    --baseline:       #383835;
+    --border:         rgba(255,255,255,0.10);
+    --delta-good:     #0ca30c;
+    --delta-bad:      #e66767;
+
+    --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70; --series-4: #c98500;
+    --series-5: #d55181; --series-6: #008300; --series-7: #9085e9; --series-8: #e66767;
+
+    --seq-100: #184f95; --seq-150: #1c5cab; --seq-450: #3987e5;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--page-plane);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--text-primary);
+  }
+  .dashboard { max-width: 1180px; margin: 0 auto; padding: 28px 20px 64px; }
+
+  /* ---------- header ---------- */
+  .dash-header { margin-bottom: 20px; }
+  .header-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+  .dash-header h1 { font-size: 22px; font-weight: 650; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .subtitle { margin: 0; color: var(--text-secondary); font-size: 13.5px; }
+  .theme-toggle {
+    display: flex; align-items: center; gap: 8px; background: var(--surface-1);
+    border: 1px solid var(--border); border-radius: 20px; padding: 6px 12px 6px 6px;
+    cursor: pointer; font-size: 12.5px; color: var(--text-secondary); flex-shrink: 0;
+  }
+  .theme-toggle .dot {
+    width: 20px; height: 20px; border-radius: 50%; background: var(--series-1);
+    display: flex; align-items: center; justify-content: center; transition: transform .15s ease;
+  }
+  .theme-toggle .dot svg { width: 12px; height: 12px; fill: #fff; }
+
+  .filter-row { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  .filter-btn {
+    font: inherit; font-size: 13px; padding: 7px 14px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary);
+    cursor: pointer; transition: background .12s ease, color .12s ease;
+  }
+  .filter-btn:hover { background: color-mix(in oklab, var(--series-1) 8%, var(--surface-1)); }
+  .filter-btn.is-active { background: var(--series-1); border-color: var(--series-1); color: #fff; font-weight: 600; }
+  .filter-btn.is-future { color: var(--text-muted); }
+  .filter-divider { width: 1px; align-self: stretch; background: var(--border); margin: 2px 4px; }
+
+  /* ---------- kpi row ---------- */
+  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 20px 0; }
+  .stat-tile {
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
+    padding: 16px 18px;
+  }
+  .stat-label { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+  .stat-value { font-size: 26px; font-weight: 650; margin: 0; letter-spacing: -0.01em; }
+  .stat-delta { font-size: 12.5px; margin-top: 6px; display: flex; align-items: center; gap: 4px; }
+  .stat-delta.good { color: var(--delta-good); }
+  .stat-delta.bad { color: var(--delta-bad); }
+  .stat-delta .vs { color: var(--text-muted); }
+  .stat-tile .spark { margin-top: 10px; display: block; }
+
+  /* ---------- cards / chart grid ---------- */
+  .chart-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 14px; margin-bottom: 14px; }
+  .card {
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
+    padding: 18px 20px 16px;
+  }
+  .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+  .card h2 { font-size: 14.5px; font-weight: 650; margin: 0; }
+  .card .card-sub { font-size: 12px; color: var(--text-muted); margin: 2px 0 0; }
+  .table-toggle {
+    font: inherit; font-size: 11.5px; color: var(--text-secondary); background: transparent;
+    border: 1px solid var(--border); border-radius: 6px; padding: 4px 9px; cursor: pointer; white-space: nowrap;
+  }
+  .table-toggle:hover { color: var(--text-primary); border-color: var(--text-muted); }
+
+  /* legend */
+  .legend { display: flex; gap: 16px; margin: 10px 0 4px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); }
+  .legend-item .key { width: 14px; height: 2px; border-radius: 1px; }
+  .legend-item .key.line { height: 2px; }
+
+  svg.chart { display: block; width: 100%; height: auto; overflow: visible; }
+  .axis-label { fill: var(--text-muted); font-size: 10.5px; }
+  .gridline { stroke: var(--gridline); stroke-width: 1; }
+  .baseline { stroke: var(--baseline); stroke-width: 1; }
+  .value-label { fill: var(--text-secondary); font-size: 11px; font-weight: 600; }
+  .cat-label { fill: var(--text-primary); font-size: 12px; }
+
+  /* tooltip */
+  .chart-tooltip {
+    position: absolute; pointer-events: none; background: var(--text-primary); color: var(--surface-1);
+    font-size: 11.5px; padding: 8px 10px; border-radius: 8px; line-height: 1.5; opacity: 0;
+    transform: translate(-50%, -100%); transition: opacity .08s ease; white-space: nowrap; z-index: 5;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.18);
+  }
+  .chart-tooltip .row { display: flex; align-items: center; gap: 6px; }
+  .chart-tooltip .row .k { width: 10px; height: 2px; border-radius: 1px; flex-shrink: 0; }
+  .chart-tooltip .row .val { font-weight: 700; }
+  .chart-tooltip .row .name { color: color-mix(in oklab, var(--surface-1) 70%, transparent); }
+  .chart-tooltip .hd { font-weight: 700; margin-bottom: 4px; }
+  .chart-wrap { position: relative; }
+
+  .data-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .data-table th, .data-table td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+  .data-table th:first-child, .data-table td:first-child { text-align: left; font-variant-numeric: normal; }
+  .data-table th { color: var(--text-muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .02em; }
+  .data-table td { color: var(--text-secondary); }
+  .data-table td:first-child { color: var(--text-primary); }
+
+  /* meters */
+  .meter-list { display: flex; flex-direction: column; gap: 14px; margin-top: 10px; }
+  .meter-row .meter-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; gap: 8px; }
+  .meter-row .meter-name { font-size: 13px; color: var(--text-primary); display: flex; align-items: center; gap: 6px; }
+  .meter-row .meter-figs { font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .meter-row .meter-figs .pct { font-weight: 700; }
+  .meter-track { position: relative; height: 8px; border-radius: 4px; background: color-mix(in oklab, var(--series-1) 14%, var(--surface-1)); overflow: hidden; }
+  .meter-fill { position: absolute; inset: 0 auto 0 0; height: 100%; border-radius: 4px; }
+  .status-icon { width: 13px; height: 13px; flex-shrink: 0; }
+  .savings-goal-row { margin-top: 4px; padding-top: 14px; border-top: 1px dashed var(--border); }
+
+  /* balance sheet mini list */
+  .balance-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 16px; }
+  .balance-col h3 { font-size: 11.5px; text-transform: uppercase; letter-spacing: .03em; color: var(--text-muted); margin: 0 0 8px; font-weight: 650; }
+  .balance-line { display: flex; justify-content: space-between; font-size: 13px; padding: 5px 0; border-bottom: 1px solid var(--border); color: var(--text-secondary); }
+  .balance-line span:last-child { font-variant-numeric: tabular-nums; color: var(--text-primary); }
+  .balance-line.total { border-bottom: none; border-top: 1px solid var(--border); margin-top: 2px; padding-top: 8px; font-weight: 650; color: var(--text-primary); }
+  .balance-line.total span:last-child { color: var(--text-primary); }
+
+  /* bills table */
+  .bills-card table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  .bills-card th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .02em; color: var(--text-muted); font-weight: 650; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  .bills-card td { padding: 10px; border-bottom: 1px solid var(--border); font-size: 13px; color: var(--text-secondary); }
+  .bills-card td:first-child { color: var(--text-primary); font-weight: 550; }
+  .bills-card td.amt { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+  .badge {
+    display: inline-block; font-size: 11px; padding: 3px 8px; border-radius: 6px;
+    background: color-mix(in oklab, var(--text-muted) 16%, var(--surface-1)); color: var(--text-secondary);
+  }
+  .bills-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+  .bills-foot .label { font-size: 12.5px; color: var(--text-secondary); }
+  .bills-foot .amt { font-size: 17px; font-weight: 700; }
+
+  .empty-state { padding: 44px 18px; text-align: center; color: var(--text-muted); font-size: 13px; line-height: 1.6; }
+
+  footer.dash-footer { margin-top: 22px; font-size: 12px; color: var(--text-muted); text-align: center; }
+
+  /* ---------- password gate ---------- */
+  .lock-screen {
+    position: fixed; inset: 0; background: var(--page-plane); z-index: 100;
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  .lock-card {
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px;
+    padding: 32px 28px; width: 100%; max-width: 320px; text-align: center;
+  }
+  .lock-card .lock-icon { width: 32px; height: 32px; margin: 0 auto 14px; color: var(--text-secondary); }
+  .lock-card h1 { font-size: 16px; font-weight: 650; margin: 0 0 6px; }
+  .lock-card p { font-size: 12.5px; color: var(--text-muted); margin: 0 0 18px; }
+  .lock-card input {
+    font: inherit; font-size: 15px; width: 100%; padding: 10px 12px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--page-plane); color: var(--text-primary);
+    text-align: center; letter-spacing: 0.08em; box-sizing: border-box;
+  }
+  .lock-card input:focus { outline: 2px solid var(--series-1); outline-offset: 1px; }
+  .lock-card button {
+    font: inherit; font-size: 13.5px; font-weight: 600; width: 100%; margin-top: 10px;
+    padding: 10px 12px; border-radius: 8px; border: none; background: var(--series-1); color: #fff; cursor: pointer;
+  }
+  .lock-card button:hover { opacity: 0.92; }
+  .lock-error { color: var(--delta-bad); font-size: 12.5px; margin-top: 10px; min-height: 16px; }
+  .dashboard[data-locked="true"] { display: none; }
+
+  @media (max-width: 900px) {
+    .kpi-row { grid-template-columns: repeat(2, 1fr); }
+    .chart-grid { grid-template-columns: 1fr; }
+    .balance-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="viz-root lock-screen" id="lockScreen">
+  <div class="lock-card">
+    <svg class="lock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="10.5" width="16" height="10.5" rx="2"/><path d="M7.5 10.5V7a4.5 4.5 0 019 0v3.5"/></svg>
+    <h1>Budget Dashboard</h1>
+    <p>Enter the password to unlock</p>
+    <form id="lockForm" autocomplete="off">
+      <input type="password" id="lockInput" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Password" />
+      <button type="submit">Unlock</button>
+      <div class="lock-error" id="lockError"></div>
+    </form>
+  </div>
+</div>
+<div class="viz-root dashboard" id="dashboardRoot" data-locked="true">
+
+  <header class="dash-header">
+    <div class="header-top">
+      <div>
+        <h1>Budget Dashboard</h1>
+        <p class="subtitle">Your real data, connected via Era Context — budgets below are suggested starting points, adjust anytime</p>
+      </div>
+      <button class="theme-toggle" id="themeToggle" aria-pressed="false">
+        <span class="dot"><svg viewBox="0 0 24 24" id="themeIcon"><path d="M12 4a1 1 0 011 1v1a1 1 0 11-2 0V5a1 1 0 011-1zm0 14a4 4 0 100-8 4 4 0 000 8zm8-5a1 1 0 010 2h-1a1 1 0 010-2h1zM5 12a1 1 0 010 2H4a1 1 0 010-2h1zm11.66-6.66a1 1 0 011.41 1.41l-.7.7a1 1 0 11-1.42-1.4zM6.05 17.24a1 1 0 011.41 1.41l-.7.71a1 1 0 01-1.42-1.42zm12.02.71a1 1 0 01-1.42 1.41l-.7-.7a1 1 0 011.41-1.42zM7.46 6.05A1 1 0 116.05 7.46l-.71-.7a1 1 0 011.42-1.42zM12 20a1 1 0 011 1v0a1 1 0 11-2 0v0a1 1 0 011-1z"/></svg></span>
+        <span id="themeLabel">Light mode</span>
+      </button>
+    </div>
+    <div class="filter-row" role="group" aria-label="Month">
+      <button class="filter-btn" data-range="Jan">Jan</button>
+      <button class="filter-btn" data-range="Feb">Feb</button>
+      <button class="filter-btn" data-range="Mar">Mar</button>
+      <button class="filter-btn" data-range="Apr">Apr</button>
+      <button class="filter-btn" data-range="May">May</button>
+      <button class="filter-btn" data-range="Jun">Jun</button>
+      <button class="filter-btn" data-range="Jul">Jul</button>
+      <button class="filter-btn is-active" data-range="Aug">Aug</button>
+      <button class="filter-btn is-future" data-range="Sep">Sep</button>
+      <button class="filter-btn is-future" data-range="Oct">Oct</button>
+      <button class="filter-btn is-future" data-range="Nov">Nov</button>
+      <button class="filter-btn is-future" data-range="Dec">Dec</button>
+      <span class="filter-divider" aria-hidden="true"></span>
+      <button class="filter-btn" data-range="ytd">Year to date</button>
+    </div>
+  </header>
+
+  <section class="kpi-row" aria-label="Key metrics">
+    <div class="stat-tile">
+      <p class="stat-label">Income</p>
+      <p class="stat-value" id="kpiIncome">$0</p>
+      <p class="stat-delta" id="kpiIncomeDelta"><span class="vs">Loading…</span></p>
+    </div>
+    <div class="stat-tile">
+      <p class="stat-label">Expenses</p>
+      <p class="stat-value" id="kpiExpenses">$0</p>
+      <p class="stat-delta" id="kpiExpensesDelta"><span class="vs">Loading…</span></p>
+    </div>
+    <div class="stat-tile">
+      <p class="stat-label">Net savings</p>
+      <p class="stat-value" id="kpiNet">$0</p>
+      <p class="stat-delta" id="kpiNetDelta"><span class="vs">Loading…</span></p>
+    </div>
+    <div class="stat-tile">
+      <p class="stat-label">Net worth</p>
+      <p class="stat-value" id="kpiNetWorth">$0</p>
+      <p class="stat-delta" id="kpiNetWorthDelta"><span class="vs">Loading…</span></p>
+    </div>
+  </section>
+
+  <section class="chart-grid">
+    <div class="card" id="trendCard">
+      <div class="card-head">
+        <div>
+          <h2>Income vs. expenses</h2>
+          <p class="card-sub" id="trendSub">Jan – Aug 2026</p>
+        </div>
+        <button class="table-toggle" data-target="trend">View as table</button>
+      </div>
+      <div class="legend">
+        <span class="legend-item"><span class="key line" style="background:var(--series-1)"></span>Income</span>
+        <span class="legend-item"><span class="key line" style="background:var(--series-2)"></span>Expenses</span>
+      </div>
+      <div class="chart-wrap" id="trendChartWrap"></div>
+      <div id="trendTableWrap" style="display:none"></div>
+    </div>
+
+    <div class="card" id="categoryCard">
+      <div class="card-head">
+        <div>
+          <h2>Spending by category</h2>
+          <p class="card-sub" id="categorySub">August 2026</p>
+        </div>
+        <button class="table-toggle" data-target="category">View as table</button>
+      </div>
+      <div class="chart-wrap" id="categoryChartWrap"></div>
+      <div id="categoryTableWrap" style="display:none"></div>
+    </div>
+  </section>
+
+  <section class="chart-grid">
+    <div class="card" id="budgetCard">
+      <div class="card-head">
+        <div>
+          <h2>Budget vs. actual</h2>
+          <p class="card-sub" id="budgetSub">August 2026 · sorted by % of budget used</p>
+        </div>
+      </div>
+      <div class="meter-list" id="meterList"></div>
+      <div class="meter-row savings-goal-row" id="savingsGoal"></div>
+    </div>
+
+    <div class="card" id="networthCard">
+      <div class="card-head">
+        <div>
+          <h2>Net worth</h2>
+          <p class="card-sub" id="networthSub">As of Aug 18, 2026</p>
+        </div>
+        <button class="table-toggle" data-target="networth">View as table</button>
+      </div>
+      <div class="chart-wrap" id="networthChartWrap"></div>
+      <div id="networthTableWrap" style="display:none"></div>
+      <div class="balance-grid">
+        <div class="balance-col">
+          <h3>Assets</h3>
+          <div class="balance-line"><span>Checking</span><span id="balChecking">$0</span></div>
+          <div class="balance-line"><span>Savings</span><span id="balSavings">$0</span></div>
+          <div class="balance-line"><span>Brokerage investments</span><span id="balBrokerage">$0</span></div>
+          <div class="balance-line"><span>Roth IRA</span><span id="balRetirement">$0</span></div>
+          <div class="balance-line"><span>401(k) (Empower)</span><span id="bal401k">$0</span></div>
+          <div class="balance-line"><span>Home (Zillow estimate)</span><span id="balHome">$0</span></div>
+          <div class="balance-line total"><span>Total assets</span><span id="balAssetsTotal">$0</span></div>
+        </div>
+        <div class="balance-col">
+          <h3>Liabilities</h3>
+          <div class="balance-line"><span>Credit cards</span><span id="balCards">$0</span></div>
+          <div class="balance-line"><span>Mortgage</span><span id="balMortgage">$0</span></div>
+          <div class="balance-line total"><span>Total liabilities</span><span id="balLiabTotal">$0</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card bills-card" id="billsCard">
+    <div class="card-head">
+      <div>
+        <h2>Recurring bills &amp; subscriptions</h2>
+        <p class="card-sub">3 recurring items detected from your connected accounts — detection improves as more history builds up</p>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr><th>Bill</th><th>Category</th><th>Cadence</th><th>Next charge</th><th style="text-align:right">Amount</th></tr>
+      </thead>
+      <tbody id="billsBody"></tbody>
+    </table>
+    <div class="bills-foot">
+      <span class="label">Total recurring (monthly-equivalent)</span>
+      <span class="amt" id="billsTotal">$0</span>
+    </div>
+  </section>
+
+  <footer class="dash-footer">
+    Real data from your connected accounts via Era Context, as of Aug 18, 2026, including your 401(k) (Empower). Income counts Cirrus paychecks and SoFi interest only; investment contributions are tracked separately from spending. Housing for Jan–May 2026 includes a backfilled $2,300/mo mortgage payment — real since your Feb 2025 purchase, but not present in Era's transaction history until June. Budgets are suggested starting points based on your recent months, not fixed targets — adjust them anytime.
+  </footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var fmt0 = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+  var fmt2 = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
+  var SVGNS = "http://www.w3.org/2000/svg";
+
+  function el(tag, attrs, parent) {
+    var e = document.createElementNS(SVGNS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function text(parent, x, y, str, cls) {
+    var t = el("text", { x: x, y: y, class: cls || "" }, parent);
+    t.textContent = str;
+    return t;
+  }
+  function css(varName) {
+    return getComputedStyle(document.querySelector('.viz-root')).getPropertyValue(varName).trim();
+  }
+  function niceMax(v) {
+    var mag = Math.pow(10, Math.floor(Math.log10(v)));
+    var n = Math.ceil(v / mag);
+    return n * mag;
+  }
+
+  /* ---------------- data (real, from Era Context as of Aug 18, 2026) ---------------- */
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"]; // months with real history
+  var FUTURE_MONTHS = ["Sep", "Oct", "Nov", "Dec"]; // haven't happened yet
+  var MONTH_FULL = { Jan: "January", Feb: "February", Mar: "March", Apr: "April", May: "May", Jun: "June", Jul: "July", Aug: "August", Sep: "September", Oct: "October", Nov: "November", Dec: "December" };
+  var CURRENT_MONTH = "Aug";
+  var CURRENT_MONTH_FRACTION = 18 / 31; // days elapsed / days in month, for the in-progress month
+
+  // The actual financial figures live only as an encrypted blob below — nothing sensitive sits
+  // in this file as plaintext. These variables are populated after a correct password decrypts
+  // ENCRYPTED_BLOB, in unlockDashboard() near the bottom of this script.
+  var INCOME, EXPENSES_TOTAL, SAVINGS_ACTUAL, SAVINGS_GOAL, CATEGORY_BUDGETS, CATEGORY_ACTUALS, NET_WORTH, bills;
+
+  // AES-256-GCM ciphertext (key derived via PBKDF2-SHA256 from the password, this file's salt,
+  // and this file's iteration count) — see unlockDashboard(). Losing the password means losing
+  // access to this data; there is no server-side reset since there is no server.
+  var ENCRYPTED_BLOB = {
+    salt: "zUtxDoMAvyUWbB9RwqrLBw==",
+    iv: "MP0vO5YYMnuQGQ5P",
+    data: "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",
+    iterations: 250000
+  };
+
+  // fraction of a month's budget that should be "used up" by now — 1 for closed months, partial for the current month
+  function monthFraction(m) { return m === CURRENT_MONTH ? CURRENT_MONTH_FRACTION : 1; }
+
+  // Build the category list (name/amount/budget) for either a single month or a set of months (YTD)
+  function categoriesFor(monthList) {
+    var names = Object.keys(CATEGORY_BUDGETS);
+    return names.map(function (name) {
+      var amount = 0, budget = 0;
+      monthList.forEach(function (m) {
+        amount += CATEGORY_ACTUALS[m][name];
+        budget += CATEGORY_BUDGETS[name] * monthFraction(m);
+      });
+      return { name: name, amount: Math.round(amount * 100) / 100, budget: Math.round(budget) };
+    }).sort(function (a, b) { return b.amount - a.amount; });
+  }
+
+  function savingsFor(monthList) {
+    var amount = 0, goal = 0;
+    monthList.forEach(function (m) { amount += SAVINGS_ACTUAL[m]; goal += SAVINGS_GOAL * monthFraction(m); });
+    return { amount: amount, goal: goal };
+  }
+
+  // Percent change vs. a prior value; null when there's no meaningful baseline (prior value is 0
+  // or doesn't exist) rather than showing a nonsensical infinite/undefined percentage.
+  function pctDelta(curr, prev) {
+    if (!prev) return null;
+    return ((curr - prev) / prev) * 100;
+  }
+
+  function periodData(rangeKey) {
+    if (rangeKey === "ytd") {
+      var incomeTotal = MONTHS.reduce(function (s, m) { return s + INCOME[m]; }, 0);
+      var expensesTotal = MONTHS.reduce(function (s, m) { return s + EXPENSES_TOTAL[m]; }, 0);
+      return {
+        months: MONTHS,
+        income: MONTHS.map(function (m) { return INCOME[m]; }),
+        expenses: MONTHS.map(function (m) { return EXPENSES_TOTAL[m]; }),
+        incomeTotal: incomeTotal, expensesTotal: expensesTotal, netSavings: incomeTotal - expensesTotal,
+        incomeDelta: null, expensesDelta: null, netSavingsDelta: null,
+        label: "Year to date — Jan 1–Aug 18, 2026", vsLabel: null, expenseVsLabel: null,
+        categories: categoriesFor(MONTHS), savings: savingsFor(MONTHS),
+        activeMonthIndex: -1
+      };
+    }
+    var idx = MONTHS.indexOf(rangeKey);
+    var prevKey = idx > 0 ? MONTHS[idx - 1] : null;
+    var income = INCOME[rangeKey], expenses = EXPENSES_TOTAL[rangeKey];
+    var net = income - expenses;
+    var isCurrent = rangeKey === CURRENT_MONTH;
+    var frac = isCurrent ? CURRENT_MONTH_FRACTION : 1;
+    var incomeDelta = null, expensesDelta = null, netSavingsDelta = null, vsLabel = null, expenseVsLabel = null;
+    if (prevKey) {
+      var prevIncome = INCOME[prevKey];
+      var prevExpensesComparable = EXPENSES_TOTAL[prevKey] * frac;
+      var prevNetComparable = prevIncome - prevExpensesComparable;
+      incomeDelta = pctDelta(income, prevIncome);
+      expensesDelta = pctDelta(expenses, prevExpensesComparable);
+      netSavingsDelta = pctDelta(net, prevNetComparable);
+      vsLabel = "vs. " + MONTH_FULL[prevKey];
+      expenseVsLabel = "vs. " + MONTH_FULL[prevKey] + (isCurrent ? " (prorated)" : "");
+    }
+    return {
+      months: MONTHS,
+      income: MONTHS.map(function (m) { return INCOME[m]; }),
+      expenses: MONTHS.map(function (m) { return EXPENSES_TOTAL[m]; }),
+      incomeTotal: income, expensesTotal: expenses, netSavings: net,
+      incomeDelta: incomeDelta, expensesDelta: expensesDelta, netSavingsDelta: netSavingsDelta,
+      label: MONTH_FULL[rangeKey] + " 2026" + (isCurrent ? " (month-to-date, through Aug 18)" : ""),
+      vsLabel: vsLabel, expenseVsLabel: expenseVsLabel,
+      categories: categoriesFor([rangeKey]), savings: savingsFor([rangeKey]),
+      activeMonthIndex: idx
+    };
+  }
+
+  /* ---------------- tooltip helper ---------------- */
+  function makeTooltip(wrap) {
+    var tip = document.createElement("div");
+    tip.className = "chart-tooltip";
+    wrap.appendChild(tip);
+    return tip;
+  }
+  function showTip(tip, wrap, x, y, html) {
+    tip.innerHTML = "";
+    html(tip);
+    tip.style.left = x + "px";
+    tip.style.top = (y - 10) + "px";
+    tip.style.opacity = "1";
+  }
+  function hideTip(tip) { tip.style.opacity = "0"; }
+
+  /* ---------------- line chart (income vs expenses) ---------------- */
+  function renderTrend(data) {
+    var wrap = document.getElementById("trendChartWrap");
+    wrap.innerHTML = "";
+    var W = 620, H = 260, padL = 46, padR = 44, padT = 16, padB = 28;
+    var plotW = W - padL - padR, plotH = H - padT - padB;
+
+    var maxV = niceMax(Math.max.apply(null, data.income.concat(data.expenses)) * 1.08);
+    var n = data.months.length;
+    var activeIdx = data.activeMonthIndex; // -1 = no single month emphasized (YTD view)
+
+    var svg = el("svg", { class: "chart", viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Income versus expenses over time" }, wrap);
+
+    function xPos(i) { return padL + (n === 1 ? plotW / 2 : (plotW * i) / (n - 1)); }
+    function yPos(v) { return padT + plotH - (plotH * v) / maxV; }
+
+    // gridlines (4 steps)
+    var steps = 4;
+    for (var s = 0; s <= steps; s++) {
+      var v = (maxV / steps) * s;
+      var y = yPos(v);
+      el("line", { x1: padL, x2: W - padR, y1: y, y2: y, class: s === 0 ? "baseline" : "gridline" }, svg);
+      text(svg, padL - 8, y + 3, "$" + Math.round(v / 1000) + "k", "axis-label").setAttribute("text-anchor", "end");
+    }
+    // x labels — the active month (when a single month is selected) is emphasized, not just colored
+    data.months.forEach(function (m, i) {
+      var lbl = text(svg, xPos(i), H - 6, m, "axis-label");
+      lbl.setAttribute("text-anchor", "middle");
+      if (i === activeIdx) { lbl.setAttribute("fill", css("--text-primary")); lbl.setAttribute("font-weight", "700"); }
+    });
+
+    function linePath(vals) {
+      return vals.map(function (v, i) { return (i === 0 ? "M" : "L") + xPos(i) + " " + yPos(v); }).join(" ");
+    }
+
+    var incomeColor = css("--series-1"), expenseColor = css("--series-2");
+
+    el("path", { d: linePath(data.income), fill: "none", stroke: incomeColor, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+    el("path", { d: linePath(data.expenses), fill: "none", stroke: expenseColor, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+
+    // markers — when a single month is the focus, its markers stand out and the rest recede (emphasis, not hidden)
+    var markerG = el("g", {}, svg);
+    function markerStyle(i) {
+      if (activeIdx === -1) return { r: 4, opacity: 1 };
+      return i === activeIdx ? { r: 6, opacity: 1 } : { r: 3, opacity: 0.45 };
+    }
+    data.income.forEach(function (v, i) {
+      var st = markerStyle(i);
+      el("circle", { cx: xPos(i), cy: yPos(v), r: st.r, fill: incomeColor, stroke: css("--surface-1"), "stroke-width": 2, opacity: st.opacity }, markerG);
+    });
+    data.expenses.forEach(function (v, i) {
+      var st = markerStyle(i);
+      el("circle", { cx: xPos(i), cy: yPos(v), r: st.r, fill: expenseColor, stroke: css("--surface-1"), "stroke-width": 2, opacity: st.opacity }, markerG);
+    });
+
+    // direct label on the point the reader is looking at — the active month, or the latest month for the YTD view
+    var labelIdx = activeIdx === -1 ? n - 1 : activeIdx;
+    var incomeMarkerY = yPos(data.income[labelIdx]);
+    var expenseMarkerY = yPos(data.expenses[labelIdx]);
+    var labelAnchor = labelIdx === n - 1 ? "start" : "middle";
+    var labelDx = labelIdx === n - 1 ? 8 : 0;
+    // When the two lines sit close together at this point, their default offsets (-10/+16)
+    // would overlap — push them apart symmetrically instead, keeping whichever marker is
+    // higher on the chart labeled above the other.
+    var topIsIncome = incomeMarkerY <= expenseMarkerY;
+    var topMarkerY = topIsIncome ? incomeMarkerY : expenseMarkerY;
+    var bottomMarkerY = topIsIncome ? expenseMarkerY : incomeMarkerY;
+    var topY = topMarkerY - 10;
+    var bottomY = bottomMarkerY + 16;
+    if (bottomY - topY < 22) {
+      var mid = (topMarkerY + bottomMarkerY) / 2;
+      topY = mid - 12;
+      bottomY = mid + 12;
+    }
+    var incomeLabelY = topIsIncome ? topY : bottomY;
+    var expenseLabelY = topIsIncome ? bottomY : topY;
+    text(svg, xPos(labelIdx) + labelDx, incomeLabelY, "$" + Math.round(data.income[labelIdx]).toLocaleString(), "value-label").setAttribute("text-anchor", labelAnchor);
+    text(svg, xPos(labelIdx) + labelDx, expenseLabelY, "$" + Math.round(data.expenses[labelIdx]).toLocaleString(), "value-label").setAttribute("text-anchor", labelAnchor);
+
+    // crosshair + hover
+    var cross = el("line", { x1: 0, x2: 0, y1: padT, y2: padT + plotH, class: "gridline", stroke: css("--text-muted"), opacity: 0 }, svg);
+    var hitRect = el("rect", { x: padL, y: padT, width: plotW, height: plotH, fill: "transparent" }, svg);
+    var tip = makeTooltip(wrap);
+
+    hitRect.addEventListener("pointermove", function (evt) {
+      var rect = svg.getBoundingClientRect();
+      var scale = W / rect.width;
+      var mx = (evt.clientX - rect.left) * scale;
+      var i = Math.round(((mx - padL) / plotW) * (n - 1));
+      i = Math.max(0, Math.min(n - 1, i));
+      var cx = xPos(i);
+      cross.setAttribute("x1", cx); cross.setAttribute("x2", cx); cross.setAttribute("opacity", 1);
+      var pxRect = wrap.getBoundingClientRect();
+      var px = pxRect.width * (cx / W);
+      var py = pxRect.height * (yPos(Math.max(data.income[i], data.expenses[i])) / H);
+      showTip(tip, wrap, px, py, function (t) {
+        var hd = document.createElement("div"); hd.className = "hd"; hd.textContent = data.months[i];
+        t.appendChild(hd);
+        [["Income", data.income[i], incomeColor], ["Expenses", data.expenses[i], expenseColor]].forEach(function (row) {
+          var r = document.createElement("div"); r.className = "row";
+          var k = document.createElement("span"); k.className = "k"; k.style.background = row[2];
+          var name = document.createElement("span"); name.className = "name"; name.textContent = row[0] + ":";
+          var val = document.createElement("span"); val.className = "val"; val.textContent = "$" + Math.round(row[1]).toLocaleString();
+          r.appendChild(k); r.appendChild(name); r.appendChild(val);
+          t.appendChild(r);
+        });
+      });
+    });
+    hitRect.addEventListener("pointerleave", function () { hideTip(tip); cross.setAttribute("opacity", 0); });
+
+    // table view
+    var tw = document.getElementById("trendTableWrap");
+    var rows = "<tr><th>Month</th><th>Income</th><th>Expenses</th><th>Net</th></tr>";
+    data.months.forEach(function (m, i) {
+      var style = i === activeIdx ? " style='font-weight:700;color:var(--text-primary)'" : "";
+      rows += "<tr" + style + "><td>" + m + "</td><td>" + fmt0.format(data.income[i]) + "</td><td>" + fmt0.format(data.expenses[i]) + "</td><td>" + fmt0.format(data.income[i] - data.expenses[i]) + "</td></tr>";
+    });
+    tw.innerHTML = "<table class='data-table'>" + rows + "</table>";
+  }
+
+  /* ---------------- horizontal bar (spending by category) ---------------- */
+  function renderCategoryChart(categories) {
+    var wrap = document.getElementById("categoryChartWrap");
+    wrap.innerHTML = "";
+    var rowH = 32, barH = 20, padL = 108, padR = 56, padT = 6, padB = 6;
+    var W = 520, H = padT + padB + rowH * categories.length;
+    var plotW = W - padL - padR;
+    var maxV = niceMax(Math.max.apply(null, categories.map(function (d) { return d.amount; }).concat([1])) * 1.15);
+
+    var svg = el("svg", { class: "chart", viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Spending by category" }, wrap);
+    var accent = css("--series-1");
+    var tip = makeTooltip(wrap);
+
+    categories.forEach(function (d, i) {
+      var y = padT + rowH * i;
+      var barW = (plotW * d.amount) / maxV;
+      var cy = y + rowH / 2;
+
+      text(svg, padL - 10, cy + 4, d.name, "cat-label").setAttribute("text-anchor", "end");
+
+      var bar = el("rect", {
+        x: padL, y: cy - barH / 2, width: Math.max(barW, 3), height: barH,
+        rx: 4, ry: 4, fill: accent, "data-idx": i
+      }, svg);
+
+      text(svg, padL + barW + 8, cy + 4, "$" + Math.round(d.amount).toLocaleString(), "value-label");
+
+      var hit = el("rect", { x: padL, y: y, width: plotW + padR, height: rowH, fill: "transparent", cursor: "pointer" }, svg);
+      hit.addEventListener("pointermove", function (evt) {
+        bar.setAttribute("opacity", "0.85");
+        var pxRect = wrap.getBoundingClientRect();
+        var px = pxRect.width * ((padL + barW / 2) / W);
+        var py = pxRect.height * ((y) / H);
+        showTip(tip, wrap, px, py, function (t) {
+          var hd = document.createElement("div"); hd.className = "hd"; hd.textContent = d.name;
+          var r = document.createElement("div"); r.className = "row";
+          var val = document.createElement("span"); val.className = "val"; val.textContent = "$" + Math.round(d.amount).toLocaleString() + " spent";
+          r.appendChild(val); t.appendChild(hd); t.appendChild(r);
+          var r2 = document.createElement("div"); r2.className = "row";
+          var val2 = document.createElement("span"); val2.className = "name"; val2.textContent = "Budget: $" + d.budget.toLocaleString();
+          r2.appendChild(val2); t.appendChild(r2);
+        });
+      });
+      hit.addEventListener("pointerleave", function () { bar.setAttribute("opacity", "1"); hideTip(tip); });
+    });
+
+    var tw = document.getElementById("categoryTableWrap");
+    var rows = "<tr><th>Category</th><th>Spent</th><th>Budget</th></tr>";
+    categories.forEach(function (d) {
+      rows += "<tr><td>" + d.name + "</td><td>" + fmt2.format(d.amount) + "</td><td>" + fmt0.format(d.budget) + "</td></tr>";
+    });
+    tw.innerHTML = "<table class='data-table'>" + rows + "</table>";
+  }
+
+  /* ---------------- horizontal bar (assets vs. liabilities) ---------------- */
+  function renderNetWorthBars() {
+    var wrap = document.getElementById("networthChartWrap");
+    wrap.innerHTML = "";
+    var data = [
+      { name: "Total assets", amount: NET_WORTH.totalAssets, color: css("--series-1") },
+      { name: "Total liabilities", amount: NET_WORTH.totalLiabilities, color: css("--series-2") }
+    ];
+    var rowH = 40, barH = 22, padL = 118, padR = 76, padT = 10, padB = 10;
+    var W = 460, H = padT + padB + rowH * data.length;
+    var plotW = W - padL - padR;
+    var maxV = niceMax(Math.max(NET_WORTH.totalAssets, NET_WORTH.totalLiabilities) * 1.1);
+
+    var svg = el("svg", { class: "chart", viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Total assets versus total liabilities" }, wrap);
+    var tip = makeTooltip(wrap);
+
+    data.forEach(function (d, i) {
+      var y = padT + rowH * i;
+      var barW = (plotW * d.amount) / maxV;
+      var cy = y + rowH / 2;
+      text(svg, padL - 10, cy + 4, d.name, "cat-label").setAttribute("text-anchor", "end");
+      var bar = el("rect", { x: padL, y: cy - barH / 2, width: Math.max(barW, 3), height: barH, rx: 4, ry: 4, fill: d.color }, svg);
+      text(svg, padL + barW + 8, cy + 4, "$" + Math.round(d.amount).toLocaleString(), "value-label");
+      var hit = el("rect", { x: padL, y: y, width: plotW + padR, height: rowH, fill: "transparent", cursor: "pointer" }, svg);
+      hit.addEventListener("pointermove", function (evt) {
+        bar.setAttribute("opacity", "0.85");
+        var pxRect = wrap.getBoundingClientRect();
+        var px = pxRect.width * ((padL + barW / 2) / W);
+        var py = pxRect.height * (y / H);
+        showTip(tip, wrap, px, py, function (t) {
+          var hd = document.createElement("div"); hd.className = "hd"; hd.textContent = d.name;
+          var r = document.createElement("div"); r.className = "row";
+          var val = document.createElement("span"); val.className = "val"; val.textContent = "$" + Math.round(d.amount).toLocaleString();
+          r.appendChild(val); t.appendChild(hd); t.appendChild(r);
+        });
+      });
+      hit.addEventListener("pointerleave", function () { bar.setAttribute("opacity", "1"); hideTip(tip); });
+    });
+
+    var tw = document.getElementById("networthTableWrap");
+    tw.innerHTML = "<table class='data-table'><tr><th>Type</th><th>Amount</th></tr>" +
+      "<tr><td>Total assets</td><td>" + fmt0.format(NET_WORTH.totalAssets) + "</td></tr>" +
+      "<tr><td>Total liabilities</td><td>" + fmt0.format(NET_WORTH.totalLiabilities) + "</td></tr>" +
+      "<tr style='font-weight:700'><td>Net worth</td><td>" + fmt0.format(NET_WORTH.current) + "</td></tr></table>";
+  }
+
+  function renderBalanceSheet() {
+    document.getElementById("balChecking").textContent = fmt0.format(NET_WORTH.assets.checking);
+    document.getElementById("balSavings").textContent = fmt0.format(NET_WORTH.assets.savings);
+    document.getElementById("balBrokerage").textContent = fmt0.format(NET_WORTH.assets.brokerage);
+    document.getElementById("balRetirement").textContent = fmt0.format(NET_WORTH.assets.rothIra);
+    document.getElementById("bal401k").textContent = fmt0.format(NET_WORTH.assets.k401);
+    document.getElementById("balHome").textContent = fmt0.format(NET_WORTH.assets.home);
+    document.getElementById("balAssetsTotal").textContent = fmt0.format(NET_WORTH.totalAssets);
+    document.getElementById("balCards").textContent = fmt0.format(NET_WORTH.liabilities.cards);
+    document.getElementById("balMortgage").textContent = fmt0.format(NET_WORTH.liabilities.mortgage);
+    document.getElementById("balLiabTotal").textContent = fmt0.format(NET_WORTH.totalLiabilities);
+  }
+
+  /* ---------------- budget meters ---------------- */
+  var ICONS = {
+    good: '<svg viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="9" fill="var(--status-good)"/><path d="M6 10.2l2.4 2.4L14.2 7" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    warning: '<svg viewBox="0 0 20 20" fill="none"><path d="M10 2.5l8.5 14.7H1.5L10 2.5z" fill="var(--status-warning)"/><rect x="9.2" y="8" width="1.6" height="4.4" rx="0.8" fill="#3a2a00"/><rect x="9.2" y="13.4" width="1.6" height="1.6" rx="0.8" fill="#3a2a00"/></svg>',
+    critical: '<svg viewBox="0 0 20 20" fill="none"><path d="M10 2.5l8.5 14.7H1.5L10 2.5z" fill="var(--status-critical)"/><rect x="9.2" y="8" width="1.6" height="4.4" rx="0.8" fill="#fff"/><rect x="9.2" y="13.4" width="1.6" height="1.6" rx="0.8" fill="#fff"/></svg>'
+  };
+  function statusFor(pct) {
+    if (pct > 105) return "critical";
+    if (pct >= 90) return "warning";
+    return "good";
+  }
+  function renderMeters(categories) {
+    var list = document.getElementById("meterList");
+    list.innerHTML = "";
+    var sorted = categories.slice().sort(function (a, b) { return (b.amount / b.budget) - (a.amount / a.budget); });
+    sorted.forEach(function (d) {
+      var pct = d.budget > 0 ? Math.round((d.amount / d.budget) * 100) : 0;
+      var status = statusFor(pct);
+      var row = document.createElement("div");
+      row.className = "meter-row";
+      row.innerHTML =
+        '<div class="meter-top">' +
+          '<span class="meter-name"><span class="status-icon">' + ICONS[status] + '</span>' + d.name + '</span>' +
+          '<span class="meter-figs">' + fmt2.format(d.amount) + ' of ' + fmt0.format(d.budget) + ' <span class="pct">(' + pct + '%)</span></span>' +
+        '</div>' +
+        '<div class="meter-track"><div class="meter-fill" style="width:' + Math.min(pct, 100) + '%; background:var(--status-' + status + ')"></div></div>';
+      list.appendChild(row);
+    });
+  }
+  function renderSavingsGoal(savings) {
+    var box = document.getElementById("savingsGoal");
+    var pct = savings.goal > 0 ? Math.round((savings.amount / savings.goal) * 100) : 0;
+    box.innerHTML =
+      '<div class="meter-top">' +
+        '<span class="meter-name">Savings &amp; investments <span class="badge">Goal, not a cap</span></span>' +
+        '<span class="meter-figs">' + fmt2.format(savings.amount) + ' of ' + fmt0.format(savings.goal) + ' goal <span class="pct">(' + pct + '%)</span></span>' +
+      '</div>' +
+      '<div class="meter-track"><div class="meter-fill" style="width:' + Math.min(pct, 100) + '%; background:var(--status-good)"></div></div>';
+  }
+
+  /* ---------------- bills table ---------------- */
+  function renderBills() {
+    var body = document.getElementById("billsBody");
+    body.innerHTML = "";
+    bills.forEach(function (b) {
+      var tr = document.createElement("tr");
+      var tdName = document.createElement("td"); tdName.textContent = b.name;
+      var tdCat = document.createElement("td");
+      var badge = document.createElement("span"); badge.className = "badge"; badge.textContent = b.category;
+      tdCat.appendChild(badge);
+      var tdCad = document.createElement("td"); tdCad.textContent = b.cadence;
+      var tdNext = document.createElement("td"); tdNext.textContent = b.next;
+      var tdAmt = document.createElement("td"); tdAmt.className = "amt"; tdAmt.textContent = fmt2.format(b.amount);
+      tr.appendChild(tdName); tr.appendChild(tdCat); tr.appendChild(tdCad); tr.appendChild(tdNext); tr.appendChild(tdAmt);
+      body.appendChild(tr);
+    });
+    var monthlyTotal = bills.reduce(function (sum, b) { return sum + (b.cadence === "Quarterly" ? b.amount / 3 : b.amount); }, 0);
+    document.getElementById("billsTotal").textContent = fmt2.format(monthlyTotal);
+  }
+
+  /* ---------------- KPIs ---------------- */
+  function renderDelta(elId, delta, vsLabel, goodIfPositive, fallbackText) {
+    var elx = document.getElementById(elId);
+    if (delta === null || delta === undefined || !isFinite(delta)) {
+      elx.className = "stat-delta";
+      elx.innerHTML = '<span class="vs">' + fallbackText + '</span>';
+      return;
+    }
+    var good = goodIfPositive ? delta >= 0 : delta <= 0;
+    elx.className = "stat-delta " + (good ? "good" : "bad");
+    var arrow = delta >= 0 ? "▲" : "▼";
+    elx.innerHTML = arrow + " " + Math.abs(delta).toFixed(1) + '% <span class="vs">' + vsLabel + '</span>';
+  }
+  function renderKpis(d) {
+    document.getElementById("kpiIncome").textContent = fmt0.format(d.incomeTotal);
+    document.getElementById("kpiExpenses").textContent = fmt0.format(d.expensesTotal);
+    document.getElementById("kpiNet").textContent = fmt0.format(d.netSavings);
+
+    renderDelta("kpiIncomeDelta", d.incomeDelta, d.vsLabel, true, d.vsLabel ? "No income the prior month" : "First month tracked");
+    renderDelta("kpiExpensesDelta", d.expensesDelta, d.expenseVsLabel, false, d.expenseVsLabel ? "No spending the prior month" : "First month tracked");
+    renderDelta("kpiNetDelta", d.netSavingsDelta, d.expenseVsLabel, true, "First month tracked");
+
+    document.getElementById("trendSub").textContent = d.label;
+    document.getElementById("categorySub").textContent = d.label;
+    document.getElementById("budgetSub").textContent = d.label + " · sorted by % of budget used";
+  }
+
+  function renderNetWorthKpi() {
+    document.getElementById("kpiNetWorth").textContent = fmt0.format(NET_WORTH.current);
+    var elx = document.getElementById("kpiNetWorthDelta");
+    elx.className = "stat-delta";
+    elx.innerHTML = '<span class="vs">As of ' + NET_WORTH.asOf + ' — no balance history yet</span>';
+  }
+
+  /* ---------------- empty state for months that haven't happened yet ---------------- */
+  function renderEmptyState(monthKey) {
+    var monthLabel = MONTH_FULL[monthKey] + " 2026";
+    ["kpiIncome", "kpiExpenses", "kpiNet"].forEach(function (id) { document.getElementById(id).textContent = "—"; });
+    ["kpiIncomeDelta", "kpiExpensesDelta", "kpiNetDelta"].forEach(function (id) {
+      var e = document.getElementById(id); e.className = "stat-delta"; e.innerHTML = '<span class="vs">Not started yet</span>';
+    });
+    var msg = monthLabel + " hasn't happened yet — this tab fills in automatically once the month closes.";
+    var trendWrap = document.getElementById("trendChartWrap");
+    trendWrap.innerHTML = ""; var t1 = document.createElement("div"); t1.className = "empty-state"; t1.textContent = msg; trendWrap.appendChild(t1);
+    document.getElementById("trendTableWrap").innerHTML = "";
+    var catWrap = document.getElementById("categoryChartWrap");
+    catWrap.innerHTML = ""; var t2 = document.createElement("div"); t2.className = "empty-state"; t2.textContent = msg; catWrap.appendChild(t2);
+    document.getElementById("categoryTableWrap").innerHTML = "";
+    var meterList = document.getElementById("meterList");
+    meterList.innerHTML = ""; var t3 = document.createElement("div"); t3.className = "empty-state"; t3.textContent = msg; meterList.appendChild(t3);
+    document.getElementById("savingsGoal").innerHTML = "";
+    document.getElementById("trendSub").textContent = monthLabel;
+    document.getElementById("categorySub").textContent = monthLabel;
+    document.getElementById("budgetSub").textContent = monthLabel;
+  }
+
+  /* ---------------- wiring ---------------- */
+  function renderAll(rangeKey) {
+    if (FUTURE_MONTHS.indexOf(rangeKey) !== -1) { renderEmptyState(rangeKey); return; }
+    var d = periodData(rangeKey);
+    renderKpis(d);
+    renderTrend(d);
+    renderCategoryChart(d.categories);
+    renderMeters(d.categories);
+    renderSavingsGoal(d.savings);
+  }
+
+  document.querySelectorAll(".filter-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      document.querySelectorAll(".filter-btn").forEach(function (b) { b.classList.remove("is-active"); });
+      btn.classList.add("is-active");
+      renderAll(btn.getAttribute("data-range"));
+    });
+  });
+
+  document.querySelectorAll(".table-toggle").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var target = btn.getAttribute("data-target");
+      var chartWrap = document.getElementById(target + "ChartWrap");
+      var tableWrap = document.getElementById(target + "TableWrap");
+      var showingTable = tableWrap.style.display !== "none";
+      tableWrap.style.display = showingTable ? "none" : "block";
+      chartWrap.style.display = showingTable ? "block" : "none";
+      btn.textContent = showingTable ? "View as table" : "View as chart";
+    });
+  });
+
+  var themeToggle = document.getElementById("themeToggle");
+  var themeLabel = document.getElementById("themeLabel");
+  var currentTheme = "light";
+  themeToggle.addEventListener("click", function () {
+    currentTheme = currentTheme === "light" ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", currentTheme);
+    themeLabel.textContent = currentTheme === "light" ? "Light mode" : "Dark mode";
+    themeToggle.setAttribute("aria-pressed", currentTheme === "dark" ? "true" : "false");
+    // re-render charts so stroke/fill colors (read from CSS vars at draw time) update
+    renderAll(document.querySelector(".filter-btn.is-active").getAttribute("data-range"));
+    renderNetWorthBars();
+  });
+
+  /* ---------------- password gate / decryption ---------------- */
+  function b64ToBytes(b64) {
+    var bin = atob(b64);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+
+  function initDashboard(data) {
+    INCOME = data.INCOME;
+    EXPENSES_TOTAL = data.EXPENSES_TOTAL;
+    SAVINGS_ACTUAL = data.SAVINGS_ACTUAL;
+    SAVINGS_GOAL = data.SAVINGS_GOAL;
+    CATEGORY_BUDGETS = data.CATEGORY_BUDGETS;
+    CATEGORY_ACTUALS = data.CATEGORY_ACTUALS;
+    NET_WORTH = data.NET_WORTH;
+    bills = data.bills;
+
+    renderAll(CURRENT_MONTH);
+    renderNetWorthKpi();
+    renderNetWorthBars();
+    renderBalanceSheet();
+    renderBills();
+  }
+
+  function unlockDashboard(password) {
+    var subtle = window.crypto && window.crypto.subtle;
+    if (!subtle) return Promise.reject(new Error("Web Crypto unavailable — use a modern browser over HTTPS."));
+
+    var saltBytes = b64ToBytes(ENCRYPTED_BLOB.salt);
+    var ivBytes = b64ToBytes(ENCRYPTED_BLOB.iv);
+    var dataBytes = b64ToBytes(ENCRYPTED_BLOB.data);
+
+    return subtle.importKey("raw", new TextEncoder().encode(password), { name: "PBKDF2" }, false, ["deriveKey"])
+      .then(function (baseKey) {
+        return subtle.deriveKey(
+          { name: "PBKDF2", salt: saltBytes, iterations: ENCRYPTED_BLOB.iterations, hash: "SHA-256" },
+          baseKey,
+          { name: "AES-GCM", length: 256 },
+          false,
+          ["decrypt"]
+        );
+      })
+      .then(function (key) {
+        return subtle.decrypt({ name: "AES-GCM", iv: ivBytes }, key, dataBytes);
+      })
+      .then(function (plainBuf) {
+        var json = new TextDecoder().decode(plainBuf);
+        return JSON.parse(json);
+      });
+  }
+
+  var lockForm = document.getElementById("lockForm");
+  var lockInput = document.getElementById("lockInput");
+  var lockError = document.getElementById("lockError");
+  var lockScreen = document.getElementById("lockScreen");
+  var dashboardRoot = document.getElementById("dashboardRoot");
+
+  lockForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    lockError.textContent = "";
+    var submitBtn = lockForm.querySelector("button");
+    submitBtn.disabled = true;
+    unlockDashboard(lockInput.value)
+      .then(function (data) {
+        lockScreen.style.display = "none";
+        dashboardRoot.removeAttribute("data-locked");
+        initDashboard(data);
+      })
+      .catch(function () {
+        lockError.textContent = "Incorrect password";
+        submitBtn.disabled = false;
+        lockInput.value = "";
+        lockInput.focus();
+      });
+  });
+
+  lockInput.focus();
+})();
+</script>
+</body>
+</html>
